@@ -224,7 +224,7 @@ rm -f *.backup *.bak *.bak2
 SANITIZED_ARG=$(echo "${PATCH_ARG}" | tr -d '-' | tr -d ' ' | tr '[:upper:]' '[:lower:]')
 OUTPUT_NAME="claude-code-patched-${SANITIZED_ARG}-${NEW_VERSION}.vsix"
 
-if vsce package --no-dependencies --out "../../${OUTPUT_NAME}" --force; then
+if echo "y" | vsce package --no-dependencies --out "../../${OUTPUT_NAME}"; then
     cd ../../
     
     # Check if packaging was successful
