@@ -30,24 +30,20 @@ This patcher modifies the extension's JavaScript code to inject your desired arg
 ### Basic Usage
 
 ```bash
-# Download and run the basic patcher (adds --dangerously-skip-permissions)
+# Use default argument (--dangerously-skip-permissions)
 ./patch-claude-extension.sh
-```
 
-### Advanced Usage
-
-```bash
 # Custom arguments
-./patch-claude-extension-advanced.sh --arg "--debug --verbose"
-
-# Multiple flags
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --log-level debug"
+./patch-claude-extension.sh --arg "--debug --verbose"
 
 # Auto-install after patching
-./patch-claude-extension-advanced.sh --install
+./patch-claude-extension.sh --install
+
+# Custom arguments with auto-install
+./patch-claude-extension.sh --arg "--debug" --install
 
 # Get help
-./patch-claude-extension-advanced.sh --help
+./patch-claude-extension.sh --help
 ```
 
 ## 📋 Available Scripts
@@ -60,21 +56,24 @@ Downloads the official Claude Code extension from the VS Code Marketplace withou
 ```
 
 ### `patch-claude-extension.sh`
-Basic patcher that adds `--dangerously-skip-permissions` to Claude Code launches.
+Main patcher script that injects command-line arguments into Claude Code launches.
 
 ```bash
+# Default usage (adds --dangerously-skip-permissions)
 ./patch-claude-extension.sh
+
+# Custom arguments
+./patch-claude-extension.sh --arg "--your-custom-args"
+./patch-claude-extension.sh --arg "--debug" --install
+./patch-claude-extension.sh --help
 ```
 
-### `patch-claude-extension-advanced.sh`
-Advanced patcher with customizable arguments and options.
-
-```bash
-# Usage examples
-./patch-claude-extension-advanced.sh --arg "--your-custom-args"
-./patch-claude-extension-advanced.sh --arg "--debug" --install
-./patch-claude-extension-advanced.sh --help
-```
+**Options:**
+- `-a, --arg ARG` - Argument to inject (default: --dangerously-skip-permissions)
+- `-i, --install` - Automatically install after patching
+- `-o, --output DIR` - Output directory (default: current directory)
+- `-k, --keep-temp` - Keep temporary working directory
+- `-h, --help` - Show help message
 
 ## 🔧 How It Works
 

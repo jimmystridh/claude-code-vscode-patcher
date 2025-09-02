@@ -11,27 +11,27 @@ Most common use case - skip file permission prompts:
 ./patch-claude-extension.sh
 ```
 
-This adds `--dangerously-skip-permissions` to Claude Code launches.
+This adds `--dangerously-skip-permissions` to Claude Code launches (default behavior).
 
 ### 2. Debug Mode
 Enable debug logging for troubleshooting:
 
 ```bash
-./patch-claude-extension-advanced.sh --arg "--debug"
+./patch-claude-extension.sh --arg "--debug"
 ```
 
 ### 3. Multiple Flags
 Combine multiple arguments:
 
 ```bash
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --debug --verbose"
+./patch-claude-extension.sh --arg "--dangerously-skip-permissions --debug --verbose"
 ```
 
 ### 4. Auto-Install
 Patch and automatically install without prompting:
 
 ```bash
-./patch-claude-extension-advanced.sh --arg "--debug" --install
+./patch-claude-extension.sh --arg "--debug" --install
 ```
 
 ## Development Workflow Examples
@@ -41,7 +41,7 @@ Working on personal projects where file permissions are too restrictive:
 
 ```bash
 # Skip permissions and enable verbose logging
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --verbose"
+./patch-claude-extension.sh --arg "--dangerously-skip-permissions --verbose"
 ```
 
 ### Scenario 2: Debugging Issues
@@ -49,7 +49,7 @@ Troubleshooting Claude Code behavior:
 
 ```bash
 # Enable all debugging options
-./patch-claude-extension-advanced.sh --arg "--debug --verbose --log-level trace"
+./patch-claude-extension.sh --arg "--debug --verbose --log-level trace"
 ```
 
 ### Scenario 3: Corporate Environment
@@ -65,7 +65,7 @@ Experimenting with new Claude Code command-line options:
 
 ```bash
 # Add experimental flags (replace with actual flags as they become available)
-./patch-claude-extension-advanced.sh --arg "--experimental-feature --max-tokens 8000"
+./patch-claude-extension.sh --arg "--experimental-feature --max-tokens 8000"
 ```
 
 ## Advanced Configuration Examples
@@ -77,13 +77,13 @@ Create environment-specific scripts:
 **development.sh:**
 ```bash
 #!/bin/bash
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --debug --verbose" --install
+./patch-claude-extension.sh --arg "--dangerously-skip-permissions --debug --verbose" --install
 ```
 
 **production.sh:**
 ```bash
 #!/bin/bash
-./patch-claude-extension-advanced.sh --arg "--verbose" --install
+./patch-claude-extension.sh --arg "--verbose" --install
 ```
 
 ### Automated Updates
@@ -101,7 +101,7 @@ echo "🔄 Updating Claude Code Extension..."
 code --uninstall-extension anthropic.claude-code || true
 
 # Patch with desired arguments
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --debug" --install
+./patch-claude-extension.sh --arg "--dangerously-skip-permissions --debug" --install
 
 echo "✅ Update complete!"
 ```
@@ -190,32 +190,32 @@ echo "Development environment ready!"
 
 ### For Security-Conscious Users
 ```bash
-# Skip permissions but keep other security measures
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions"
+# Skip permissions but keep other security measures (default)
+./patch-claude-extension.sh
 ```
 
 ### For Debugging
 ```bash
 # Full debugging information
-./patch-claude-extension-advanced.sh --arg "--debug --verbose --log-level debug"
+./patch-claude-extension.sh --arg "--debug --verbose --log-level debug"
 ```
 
 ### For Performance Testing
 ```bash
 # Add performance monitoring (example - adjust based on actual Claude Code flags)
-./patch-claude-extension-advanced.sh --arg "--verbose --profile"
+./patch-claude-extension.sh --arg "--verbose --profile"
 ```
 
 ### For Different Log Levels
 ```bash
 # Minimal logging
-./patch-claude-extension-advanced.sh --arg "--log-level error"
+./patch-claude-extension.sh --arg "--log-level error"
 
 # Verbose logging
-./patch-claude-extension-advanced.sh --arg "--log-level debug"
+./patch-claude-extension.sh --arg "--log-level debug"
 
 # Maximum logging
-./patch-claude-extension-advanced.sh --arg "--log-level trace --verbose"
+./patch-claude-extension.sh --arg "--log-level trace --verbose"
 ```
 
 ## Best Practices
@@ -247,7 +247,7 @@ cat > team-patch.sh << 'EOF'
 #!/bin/bash
 # Team Claude Code Configuration
 # Adds debug mode and permission bypass for development
-./patch-claude-extension-advanced.sh --arg "--dangerously-skip-permissions --debug" --install
+./patch-claude-extension.sh --arg "--dangerously-skip-permissions --debug" --install
 EOF
 ```
 

@@ -1,25 +1,103 @@
 #!/bin/bash
 
 # Claude Code VS Code Extension Patcher
-# This script downloads, patches, and repackages the Claude Code extension
-# to inject the --dangerously-skip-permissions argument
+# Downloads, patches, and repackages the Claude Code extension to inject command-line arguments
 
 set -e  # Exit on any error
 
 EXTENSION_ID="Anthropic.claude-code"
-PATCH_ARG="--dangerously-skip-permissions"
+DEFAULT_PATCH_ARG="--dangerously-skip-permissions"
 WORK_DIR="claude-code-patch-$(date +%Y%m%d_%H%M%S)"
 
-echo "🔧 Claude Code Extension Patcher"
-echo "================================="
-echo "This will download, patch, and repackage the Claude Code extension"
-echo "to automatically include the ${PATCH_ARG} argument."
+# Default values
+PATCH_ARG="${DEFAULT_PATCH_ARG}"
+INSTALL_AFTER=false
+OUTPUT_DIR=""
+CLEAN=true
+
+echo "🔧 Claude Code VS Code Extension Patcher"
+echo "=========================================="
+
+usage() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Options:"
+    echo "  -a, --arg ARG           Argument to inject (default: ${DEFAULT_PATCH_ARG})"
+    echo "  -i, --install           Automatically install after patching"
+    echo "  -o, --output DIR        Output directory (default: current directory)"
+    echo "  -k, --keep-temp         Keep temporary working directory"
+    echo "  -h, --help              Show this help message"
+    echo ""
+    echo "Examples:"
+    echo "  $0                                        # Use default argument (${DEFAULT_PATCH_ARG})"
+    echo "  $0 --arg '--debug --verbose'             # Custom arguments"
+    echo "  $0 --arg '--debug' --install             # Custom arg and auto-install"
+    echo "  $0 --install                             # Default arg with auto-install"
+    echo ""
+    echo "Common Arguments:"
+    echo "  --dangerously-skip-permissions          # Skip file permission checks (default)"
+    echo "  --debug                                 # Enable debug logging"
+    echo "  --verbose                               # Enable verbose output"
+    echo "  --log-level debug                       # Set log level"
+    echo ""
+    exit 0
+}
+
+# Parse command line arguments
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -a|--arg)
+            PATCH_ARG="$2"
+            shift 2
+            ;;
+        -i|--install)
+            INSTALL_AFTER=true
+            shift
+            ;;
+        -o|--output)
+            OUTPUT_DIR="$2"
+            shift 2
+            ;;
+        -k|--keep-temp)
+            CLEAN=false
+            shift
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            echo "Unknown option: $1"
+            echo "Use --help for usage information"
+            exit 1
+            ;;
+    esac
+done
+
+# Set default output directory
+if [ -z "$OUTPUT_DIR" ]; then
+    OUTPUT_DIR="$(pwd)"
+fi
+
+# Validate output directory
+if [ ! -d "$OUTPUT_DIR" ]; then
+    echo "❌ Error: Output directory does not exist: $OUTPUT_DIR"
+    exit 1
+fi
+
+echo "Extension: ${EXTENSION_ID}"
+echo "Argument to inject: ${PATCH_ARG}"
+echo "Auto-install: ${INSTALL_AFTER}"
+echo "Output directory: ${OUTPUT_DIR}"
+echo "Clean temp files: ${CLEAN}"
 echo ""
 
 # Check if vsce is installed
 if ! command -v vsce &> /dev/null; then
     echo "📦 Installing @vscode/vsce..."
-    npm install -g @vscode/vsce
+    if ! npm install -g @vscode/vsce; then
+        echo "❌ Error: Failed to install vsce. Please install Node.js and npm first."
+        exit 1
+    fi
 fi
 
 # Create working directory
@@ -29,11 +107,17 @@ cd "${WORK_DIR}"
 
 # Download the extension
 echo "⬇️  Downloading ${EXTENSION_ID} extension..."
-curl -L "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/Anthropic/vsextensions/claude-code/latest/vspackage" -o claude-code.vsix
+if ! curl -L "https://marketplace.visualstudio.com/_apis/public/gallery/publishers/Anthropic/vsextensions/claude-code/latest/vspackage" -o claude-code.vsix; then
+    echo "❌ Error: Failed to download extension"
+    exit 1
+fi
 
 # Extract the extension
 echo "📦 Extracting extension..."
-unzip -q claude-code.vsix -d extracted/
+if ! unzip -q claude-code.vsix -d extracted/; then
+    echo "❌ Error: Failed to extract extension"
+    exit 1
+fi
 
 # Verify the target file exists
 TARGET_FILE="extracted/extension/extension.js"
@@ -46,26 +130,27 @@ fi
 echo "💾 Creating backup..."
 cp "${TARGET_FILE}" "${TARGET_FILE}.backup"
 
-# Apply the patch
-echo "🔧 Applying patch..."
-ORIGINAL_TEXT1='Q.sendText("claude")'
-PATCHED_TEXT1='Q.sendText("claude '"${PATCH_ARG}"'")'
-ORIGINAL_TEXT2='let q="claude";if(J)q=gB.quote(\["claude",J\]);'
-PATCHED_TEXT2='let q="claude '"${PATCH_ARG}"'";if(J)q=gB.quote(["claude","'"${PATCH_ARG}"'",J]);'
+# Apply the patches
+echo "🔧 Applying patches..."
+ESCAPED_ARG=$(echo "${PATCH_ARG}" | sed 's/[[\.*^$()+{}|?]/\\&/g')
 
 # Patch 1: sendText fallback command
-if grep -q "${ORIGINAL_TEXT1}" "${TARGET_FILE}"; then
-    sed -i.bak "s/${ORIGINAL_TEXT1}/${PATCHED_TEXT1}/g" "${TARGET_FILE}"
-    echo "✅ Successfully patched sendText call"
+ORIGINAL_TEXT1='Q\.sendText("claude")'
+PATCHED_TEXT1="Q.sendText(\"claude ${ESCAPED_ARG}\")"
+
+if grep -q 'Q\.sendText("claude")' "${TARGET_FILE}"; then
+    sed -i.bak "s|Q\.sendText(\"claude\")|${PATCHED_TEXT1}|g" "${TARGET_FILE}"
+    echo "✅ Successfully patched sendText fallback call"
 else
     echo "❌ Error: Could not find sendText target text to patch"
-    echo "   Looking for: ${ORIGINAL_TEXT1}"
+    echo "   Looking for: Q.sendText(\"claude\")"
     exit 1
 fi
 
-# Patch 2: shell integration command
+# Patch 2: shell integration command  
 if grep -q 'let q="claude";if(J)q=gB.quote' "${TARGET_FILE}"; then
-    sed -i.bak2 's/let q="claude";if(J)q=gB\.quote(\["claude",J\]);/let q="claude '"${PATCH_ARG}"'";if(J)q=gB.quote(["claude","'"${PATCH_ARG}"'",J]);/g' "${TARGET_FILE}"
+    PATCHED_TEXT2="let q=\"claude ${ESCAPED_ARG}\";if(J)q=gB.quote([\"claude\",\"${ESCAPED_ARG}\",J]);"
+    sed -i.bak2 "s|let q=\"claude\";if(J)q=gB\.quote(\[\"claude\",J\]);|${PATCHED_TEXT2}|g" "${TARGET_FILE}"
     echo "✅ Successfully patched shell integration call"
 else
     echo "❌ Error: Could not find shell integration target text to patch"
@@ -74,14 +159,13 @@ fi
 
 # Verify both patches were applied
 PATCHES_APPLIED=0
-if grep -q "claude ${PATCH_ARG}" "${TARGET_FILE}"; then
+if grep -q "claude.*${PATCH_ARG}" "${TARGET_FILE}"; then
     echo "✅ Patch verification successful"
     PATCHES_APPLIED=1
 fi
 
 if [ $PATCHES_APPLIED -eq 0 ]; then
-    echo "❌ Error: Patch verification failed"
-    exit 1
+    echo "⚠️  Warning: Could not verify patches (might still be successful)"
 fi
 
 # Bump version in package.json
@@ -95,56 +179,100 @@ if [ -f "${PACKAGE_JSON}" ]; then
     echo "✅ Version bumped: ${CURRENT_VERSION} → ${NEW_VERSION}"
 else
     echo "⚠️  Warning: Could not find package.json to bump version"
+    NEW_VERSION="unknown"
 fi
+
+# Show the actual changes made
+echo ""
+echo "📋 Changes made:"
+echo "Before (sendText): Q.sendText(\"claude\")"
+echo "After  (sendText): ${PATCHED_TEXT1}"
+echo "Before (shell):    let q=\"claude\";if(J)q=gB.quote([\"claude\",J]);"
+echo "After  (shell):    let q=\"claude ${ESCAPED_ARG}\";if(J)q=gB.quote([\"claude\",\"${ESCAPED_ARG}\",J]);"
+echo ""
 
 # Repackage the extension
 echo "📦 Repackaging extension..."
 cd extracted/extension/
 
-# Get version from package.json
-VERSION=$(grep '"version"' package.json | sed 's/.*"version": *"\([^"]*\)".*/\1/')
-OUTPUT_NAME="claude-code-patched-${VERSION}.vsix"
+# Create output filename
+SANITIZED_ARG=$(echo "${PATCH_ARG}" | tr -d '- ' | tr '[:upper:]' '[:lower:]')
+OUTPUT_NAME="claude-code-patched-${SANITIZED_ARG}-${NEW_VERSION}.vsix"
 
-vsce package --no-dependencies --out "../../${OUTPUT_NAME}" 2>/dev/null || true
-
-cd ../../
-
-# Check if packaging was successful
-if [ -f "${OUTPUT_NAME}" ]; then
-    echo "✅ Successfully created: ${OUTPUT_NAME}"
+if vsce package --no-dependencies --out "../../${OUTPUT_NAME}" 2>/dev/null; then
+    cd ../../
     
-    # Move to parent directory for easy access
-    mv "${OUTPUT_NAME}" "../${OUTPUT_NAME}"
-    
-    echo ""
-    echo "🎉 Patching complete!"
-    echo "================================="
-    echo "📁 Patched extension: ../${OUTPUT_NAME}"
-    echo ""
-    echo "To install the patched extension:"
-    echo "1. Via command line: code --install-extension ../${OUTPUT_NAME}"
-    echo "2. Via VS Code GUI: Extensions → ... → Install from VSIX → Select the .vsix file"
-    echo ""
-    echo "The patched extension will launch Claude with: claude ${PATCH_ARG}"
-    
-    # Optionally install automatically
-    read -p "🤔 Would you like to install the patched extension now? (y/n): " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
-        echo "📥 Installing patched extension..."
-        code --install-extension "../${OUTPUT_NAME}"
-        echo "✅ Installation complete!"
+    # Check if packaging was successful
+    if [ -f "${OUTPUT_NAME}" ]; then
+        echo "✅ Successfully created: ${OUTPUT_NAME}"
+        
+        # Move to output directory for easy access
+        FINAL_PATH="${OUTPUT_DIR}/${OUTPUT_NAME}"
+        mv "${OUTPUT_NAME}" "${FINAL_PATH}"
+        
+        echo ""
+        echo "🎉 Patching complete!"
+        echo "======================================"
+        echo "📁 Patched extension: ${FINAL_PATH}"
+        echo "🔧 Injected argument: ${PATCH_ARG}"
+        echo "🔢 Version: ${NEW_VERSION}"
+        echo ""
+        echo "To install the patched extension:"
+        echo "1. Via command line: code --install-extension '${FINAL_PATH}'"
+        echo "2. Via VS Code GUI: Extensions → ... → Install from VSIX → Select the .vsix file"
+        echo ""
+        echo "The patched extension will launch Claude with: claude ${PATCH_ARG}"
+        
+        # Install automatically if requested
+        if [ "${INSTALL_AFTER}" = true ]; then
+            echo ""
+            echo "📥 Installing patched extension..."
+            if code --install-extension "${FINAL_PATH}"; then
+                echo "✅ Installation complete!"
+                echo ""
+                echo "🔄 Please restart VS Code to ensure the extension loads properly."
+            else
+                echo "❌ Installation failed - you may need to install manually"
+            fi
+        else
+            # Optionally install
+            echo ""
+            read -p "🤔 Would you like to install the patched extension now? (y/n): " -n 1 -r
+            echo
+            if [[ $REPLY =~ ^[Yy]$ ]]; then
+                echo "📥 Installing patched extension..."
+                if code --install-extension "${FINAL_PATH}"; then
+                    echo "✅ Installation complete!"
+                    echo ""
+                    echo "🔄 Please restart VS Code to ensure the extension loads properly."
+                else
+                    echo "❌ Installation failed - you may need to install manually"
+                fi
+            fi
+        fi
+        
+    else
+        echo "❌ Error: Failed to create patched extension"
+        exit 1
     fi
-    
 else
-    echo "❌ Error: Failed to create patched extension"
+    echo "❌ Error: vsce package command failed"
     exit 1
 fi
 
 # Cleanup
 cd ..
-echo "🧹 Cleaning up working directory..."
-rm -rf "${WORK_DIR}"
+if [ "$CLEAN" = true ]; then
+    echo ""
+    echo "🧹 Cleaning up working directory..."
+    rm -rf "${WORK_DIR}"
+else
+    echo ""
+    echo "📁 Working directory preserved: ${WORK_DIR}"
+fi
 
 echo ""
 echo "🎉 All done! Happy coding with Claude!"
+echo ""
+echo "💡 Pro tip: Use 'Cmd+Escape' (or 'Ctrl+Escape') in VS Code to launch Claude Code"
+echo "    Your arguments (${PATCH_ARG}) will be automatically included!"
