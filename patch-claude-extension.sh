@@ -218,7 +218,7 @@ echo "📦 Repackaging extension..."
 cd extracted/extension/
 
 # Create output filename
-SANITIZED_ARG=$(echo "${PATCH_ARG}" | tr -d '- ' | tr '[:upper:]' '[:lower:]')
+SANITIZED_ARG=$(echo "${PATCH_ARG}" | tr -d '-' | tr -d ' ' | tr '[:upper:]' '[:lower:]')
 OUTPUT_NAME="claude-code-patched-${SANITIZED_ARG}-${NEW_VERSION}.vsix"
 
 if vsce package --no-dependencies --out "../../${OUTPUT_NAME}" 2>/dev/null; then
