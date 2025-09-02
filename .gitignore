@@ -1,0 +1,46 @@
+# Generated files
+*.vsix
+claude-code-*.vsix
+claude-code-original.vsix
+claude-code-patched-*.vsix
+
+# Temporary directories
+claude-code-*-*/
+claude-code-download-*/
+claude-code-patch-*/
+extracted/
+
+# Backup files
+*.backup
+*.bak
+*.bak2
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+.nfs*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Logs
+*.log
+
+# Runtime files
+node_modules/
+npm-debug.log*
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+Icon?
