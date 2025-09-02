@@ -224,7 +224,7 @@ rm -f *.backup *.bak *.bak2
 SANITIZED_ARG=$(echo "${PATCH_ARG}" | tr -d '-' | tr -d ' ' | tr '[:upper:]' '[:lower:]')
 OUTPUT_NAME="claude-code-patched-${SANITIZED_ARG}-${NEW_VERSION}.vsix"
 
-if vsce package --no-dependencies --out "../../${OUTPUT_NAME}" --allow-missing-repository --allow-star-activation; then
+if yes | vsce package --no-dependencies --out "../../${OUTPUT_NAME}" --allow-missing-repository --allow-star-activation; then
     cd ../../
     
     # Check if packaging was successful
