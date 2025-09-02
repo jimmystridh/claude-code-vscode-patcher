@@ -105,11 +105,39 @@ if [ "$EXTRACT" = true ]; then
     # Remove existing extraction directory
     if [ -d "$EXTRACT_DIR" ]; then
         echo "🗑️  Removing existing extraction directory..."
-        rm -rf "$EXTRACT_DIR"
+        mv "$EXTRACT_DIR" "${EXTRACT_DIR}.backup.$(date +%Y%m%d_%H%M%S)"
     fi
     
-    # Extract the .vsix file (which is a ZIP archive)
-    if unzip -q "$FINAL_PATH" -d "$EXTRACT_DIR"; then
+    # Check file type and extract accordingly
+    echo "🔍 Checking file format..."
+    FILE_TYPE=$(file "$FINAL_PATH")
+    
+    if echo "$FILE_TYPE" | grep -q "gzip"; then
+        echo "📦 Extracting gzip compressed extension..."
+        mkdir -p "$EXTRACT_DIR" && cd "$EXTRACT_DIR" && gunzip -c "$FINAL_PATH" | tar -xf -
+        cd - > /dev/null
+    elif echo "$FILE_TYPE" | grep -q "Zip"; then
+        echo "📦 Extracting ZIP extension..."
+        if ! unzip -q "$FINAL_PATH" -d "$EXTRACT_DIR"; then
+            echo "❌ Error: Failed to extract ZIP extension"
+            exit 1
+        fi
+    else
+        # Try treating as ZIP anyway (some systems don't detect properly)
+        echo "📦 Attempting ZIP extraction..."
+        if ! unzip -q "$FINAL_PATH" -d "$EXTRACT_DIR" 2>/dev/null; then
+            # If ZIP fails, try copying to .zip extension and extracting
+            echo "📦 Trying alternative extraction method..."
+            cp "$FINAL_PATH" "${FINAL_PATH}.zip"
+            if ! unzip -q "${FINAL_PATH}.zip" -d "$EXTRACT_DIR"; then
+                echo "❌ Error: Failed to extract extension with any method"
+                echo "File type detected: $FILE_TYPE"
+                exit 1
+            fi
+        fi
+    fi
+    
+    if [ -d "$EXTRACT_DIR" ]; then
         echo "✅ Successfully extracted to: $EXTRACT_DIR"
         
         # Show structure

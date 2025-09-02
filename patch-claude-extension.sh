@@ -112,11 +112,33 @@ if ! curl -L "https://marketplace.visualstudio.com/_apis/public/gallery/publishe
     exit 1
 fi
 
-# Extract the extension
-echo "📦 Extracting extension..."
-if ! unzip -q claude-code.vsix -d extracted/; then
-    echo "❌ Error: Failed to extract extension"
-    exit 1
+# Check file type and handle accordingly
+echo "🔍 Checking downloaded file format..."
+FILE_TYPE=$(file claude-code.vsix)
+
+if echo "$FILE_TYPE" | grep -q "gzip"; then
+    echo "📦 Extracting gzip compressed extension..."
+    mkdir -p extracted && cd extracted && gunzip -c ../claude-code.vsix | tar -xf -
+    cd ..
+elif echo "$FILE_TYPE" | grep -q "Zip"; then
+    echo "📦 Extracting ZIP extension..."
+    if ! unzip -q claude-code.vsix -d extracted/; then
+        echo "❌ Error: Failed to extract ZIP extension"
+        exit 1
+    fi
+else
+    # Try treating as ZIP anyway (some systems don't detect properly)
+    echo "📦 Attempting ZIP extraction..."
+    if ! unzip -q claude-code.vsix -d extracted/ 2>/dev/null; then
+        # If ZIP fails, try copying to .zip extension and extracting
+        echo "📦 Trying alternative extraction method..."
+        cp claude-code.vsix claude-code.zip
+        if ! unzip -q claude-code.zip -d extracted/; then
+            echo "❌ Error: Failed to extract extension with any method"
+            echo "File type detected: $FILE_TYPE"
+            exit 1
+        fi
+    fi
 fi
 
 # Verify the target file exists
